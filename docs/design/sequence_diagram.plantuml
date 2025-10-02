@@ -1,0 +1,210 @@
+@startuml DnD Map Generator Sequence Diagram
+
+actor "Dungeon Master" as DM
+actor "Player" as Player
+participant "Map Canvas" as Canvas
+participant "Token Manager" as TokenMgr
+participant "WebSocket Client" as WSClient
+participant "API Gateway" as API
+participant "Session Service" as SessionSvc
+participant "Map Service" as MapSvc
+participant "Database" as DB
+participant "Redis" as Redis
+
+== Campaign Setup ==
+DM -> API: POST /campaigns
+    note right
+        Input: {
+            "name": "string",
+            "description": "string",
+            "settings": CampaignSettings
+        }
+    end note
+API -> MapSvc: createCampaign()
+MapSvc -> DB: INSERT campaign
+DB --> MapSvc: campaign_id
+MapSvc --> API: Campaign
+API --> DM: Campaign created
+    note right
+        Output: {
+            "id": "uuid",
+            "name": "string",
+            "inviteCode": "string"
+        }
+    end note
+
+== Map Creation ==
+DM -> Canvas: Create new map
+Canvas -> API: POST /maps
+    note right
+        Input: {
+            "campaignId": "uuid",
+            "name": "string",
+            "width": 2048,
+            "height": 2048,
+            "gridSize": 50
+        }
+    end note
+API -> MapSvc: createMap()
+MapSvc -> DB: INSERT map, layers
+DB --> MapSvc: map_data
+MapSvc --> API: Map
+API --> Canvas: Map created
+    note right
+        Output: {
+            "id": "uuid",
+            "name": "string",
+            "layers": Layer[],
+            "settings": MapSettings
+        }
+    end note
+
+== Session Start ==
+DM -> WSClient: Connect to session
+WSClient -> API: WS /sessions/{campaignId}
+API -> SessionSvc: createSession()
+SessionSvc -> Redis: SET session_data
+SessionSvc -> DB: INSERT session
+SessionSvc --> API: Session created
+API --> WSClient: Connection established
+
+Player -> WSClient: Join session
+WSClient -> API: WS /sessions/{sessionId}/join
+API -> SessionSvc: addParticipant()
+SessionSvc -> Redis: SADD participants
+SessionSvc -> Redis: PUBLISH participant_joined
+Redis --> API: Event broadcasted
+API --> WSClient: Participant joined
+WSClient --> Canvas: Update participant list
+
+== Token Operations ==
+DM -> TokenMgr: Add token to map
+TokenMgr -> Canvas: Place token
+Canvas -> WSClient: Emit token_added
+    note right
+        Event: {
+            "type": "TOKEN_ADDED",
+            "payload": {
+                "token": Token,
+                "layerId": "uuid",
+                "position": {x: number, y: number}
+            }
+        }
+    end note
+WSClient -> API: WS token_added event
+API -> SessionSvc: broadcastEvent()
+SessionSvc -> Redis: PUBLISH token_event
+Redis --> API: Event to all participants
+API --> WSClient: Broadcast to players
+WSClient --> Canvas: Render new token
+
+Player -> Canvas: Move character token
+Canvas -> TokenMgr: Validate move
+TokenMgr -> WSClient: Emit token_moved
+    note right
+        Event: {
+            "type": "TOKEN_MOVED",
+            "payload": {
+                "tokenId": "uuid",
+                "fromPosition": {x: number, y: number},
+                "toPosition": {x: number, y: number},
+                "userId": "uuid"
+            }
+        }
+    end note
+WSClient -> API: WS token_moved event
+API -> SessionSvc: validateTokenMove()
+SessionSvc -> MapSvc: updateTokenPosition()
+MapSvc -> DB: UPDATE token SET position
+DB --> MapSvc: Success
+MapSvc --> SessionSvc: Position updated
+SessionSvc -> Redis: PUBLISH move_event
+Redis --> API: Broadcast to all
+API --> WSClient: Update all clients
+WSClient --> Canvas: Animate token movement
+
+== Dice Rolling ==
+Player -> Canvas: Roll dice (1d20+5)
+Canvas -> API: POST /dice/roll
+    note right
+        Input: {
+            "expression": "1d20+5",
+            "isPrivate": false,
+            "sessionId": "uuid"
+        }
+    end note
+API -> SessionSvc: rollDice()
+SessionSvc -> SessionSvc: calculateRoll()
+SessionSvc -> DB: INSERT dice_roll
+SessionSvc -> Redis: PUBLISH dice_result
+    note right
+        Event: {
+            "type": "DICE_ROLLED",
+            "payload": {
+                "expression": "1d20+5",
+                "results": [15],
+                "total": 20,
+                "userId": "uuid"
+            }
+        }
+    end note
+Redis --> API: Broadcast result
+API --> WSClient: Show dice result
+WSClient --> Canvas: Display roll animation
+
+== Fog of War Management ==
+DM -> Canvas: Update fog of war
+Canvas -> WSClient: Emit fog_updated
+WSClient -> API: WS fog_updated event
+    note right
+        Event: {
+            "type": "FOG_UPDATED",
+            "payload": {
+                "mapId": "uuid",
+                "revealedAreas": Polygon[],
+                "hiddenAreas": Polygon[]
+            }
+        }
+    end note
+API -> SessionSvc: updateFogOfWar()
+SessionSvc -> MapSvc: saveFogState()
+MapSvc -> DB: UPDATE map_fog
+SessionSvc -> Redis: PUBLISH fog_event
+Redis --> API: Broadcast to players only
+API --> WSClient: Update player view
+WSClient --> Canvas: Render fog changes
+
+== Chat System ==
+Player -> Canvas: Send message
+Canvas -> WSClient: Emit message
+WSClient -> API: WS chat_message event
+    note right
+        Event: {
+            "type": "MESSAGE_SENT",
+            "payload": {
+                "text": "string",
+                "type": "IC" | "OOC" | "WHISPER",
+                "targetUserId": "uuid?",
+                "diceRoll": DiceRoll?
+            }
+        }
+    end note
+API -> SessionSvc: handleChatMessage()
+SessionSvc -> DB: INSERT chat_message
+SessionSvc -> Redis: PUBLISH chat_event
+Redis --> API: Broadcast appropriately
+API --> WSClient: Display message
+WSClient --> Canvas: Show in chat panel
+
+== Session Cleanup ==
+DM -> WSClient: End session
+WSClient -> API: WS end_session
+API -> SessionSvc: endSession()
+SessionSvc -> DB: UPDATE session SET ended_at
+SessionSvc -> Redis: PUBLISH session_ended
+SessionSvc -> Redis: DEL session_data
+Redis --> API: Notify all participants
+API --> WSClient: Session ended
+WSClient --> Canvas: Show session ended
+
+@enduml

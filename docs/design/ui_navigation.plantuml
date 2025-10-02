@@ -1,0 +1,171 @@
+@startuml DnD Map Generator UI Navigation
+
+!define STATE state
+
+state "Landing Page" as Landing {
+    [*] --> Landing
+    Landing : - Hero section with features
+    Landing : - Pricing plans
+    Landing : - Login/Register buttons
+}
+
+state "Authentication" as Auth {
+    Auth : - Login form
+    Auth : - Register form
+    Auth : - OAuth providers
+    Auth : - Password reset
+}
+
+state "Dashboard" as Dashboard {
+    Dashboard : - My Campaigns list
+    Dashboard : - Recent maps
+    Dashboard : - Quick actions
+    Dashboard : - Asset library access
+}
+
+state "Campaign Management" as CampaignMgmt {
+    state "Campaign List" as CampList
+    state "Campaign Details" as CampDetails
+    state "Player Management" as PlayerMgmt
+    state "Campaign Settings" as CampSettings
+    
+    CampList : - All campaigns
+    CampList : - Create new campaign
+    CampList : - Join campaign
+    
+    CampDetails : - Campaign overview
+    CampDetails : - Maps in campaign
+    CampDetails : - Active sessions
+    
+    PlayerMgmt : - Invite players
+    PlayerMgmt : - Manage permissions
+    PlayerMgmt : - Player roles
+    
+    CampSettings : - Campaign preferences
+    CampSettings : - Visibility settings
+    CampSettings : - Integration settings
+}
+
+state "Map Editor" as MapEditor {
+    state "Map Canvas" as Canvas
+    state "Layer Panel" as LayerPanel
+    state "Token Library" as TokenLib
+    state "Asset Manager" as AssetMgr
+    
+    Canvas : - Interactive map canvas
+    Canvas : - Grid overlay
+    Canvas : - Zoom/pan controls
+    Canvas : - Selection tools
+    
+    LayerPanel : - Layer management
+    LayerPanel : - Visibility toggles
+    LayerPanel : - Layer ordering
+    
+    TokenLib : - Token browser
+    TokenLib : - Custom tokens
+    TokenLib : - Token properties
+    
+    AssetMgr : - Upload assets
+    AssetMgr : - Organize collections
+    AssetMgr : - Public assets
+}
+
+state "Game Session" as GameSession {
+    state "DM View" as DMView
+    state "Player View" as PlayerView
+    state "Chat Panel" as ChatPanel
+    state "Dice Roller" as DiceRoller
+    
+    DMView : - Full map control
+    DMView : - Fog of war tools
+    DMView : - Initiative tracker
+    DMView : - Hidden layers
+    
+    PlayerView : - Limited map view
+    PlayerView : - Own tokens only
+    PlayerView : - Visible areas
+    
+    ChatPanel : - In-character chat
+    ChatPanel : - Out-of-character chat
+    ChatPanel : - Private messages
+    ChatPanel : - System messages
+    
+    DiceRoller : - Dice expressions
+    DiceRoller : - Roll history
+    DiceRoller : - Private rolls
+}
+
+state "Asset Library" as AssetLibrary {
+    state "My Assets" as MyAssets
+    state "Public Assets" as PublicAssets
+    state "Upload Center" as UploadCenter
+    
+    MyAssets : - Personal collection
+    MyAssets : - Organized folders
+    MyAssets : - Usage tracking
+    
+    PublicAssets : - Community assets
+    PublicAssets : - Search and filter
+    PublicAssets : - Categories
+    
+    UploadCenter : - Drag & drop upload
+    UploadCenter : - Batch processing
+    UploadCenter : - Format validation
+}
+
+' Navigation flows
+Landing --> Auth : register/login
+Auth --> Dashboard : successful auth
+Landing --> Dashboard : already logged in
+
+Dashboard --> CampaignMgmt : manage campaigns
+Dashboard --> MapEditor : create/edit map
+Dashboard --> AssetLibrary : browse assets
+Dashboard --> GameSession : join active session
+
+CampaignMgmt --> CampList : [*]
+CampList --> CampDetails : select campaign
+CampDetails --> PlayerMgmt : manage players
+CampDetails --> CampSettings : campaign settings
+CampDetails --> MapEditor : edit maps
+CampDetails --> GameSession : start session
+
+PlayerMgmt --> CampDetails : back
+CampSettings --> CampDetails : back
+CampList --> Dashboard : back to dashboard
+
+MapEditor --> Canvas : [*]
+Canvas --> LayerPanel : manage layers
+Canvas --> TokenLib : add tokens
+Canvas --> AssetMgr : manage assets
+LayerPanel --> Canvas : back to canvas
+TokenLib --> Canvas : back to canvas
+AssetMgr --> Canvas : back to canvas
+MapEditor --> GameSession : start session
+MapEditor --> Dashboard : back to dashboard
+
+GameSession --> DMView : if DM
+GameSession --> PlayerView : if player
+DMView --> ChatPanel : open chat
+PlayerView --> ChatPanel : open chat
+DMView --> DiceRoller : roll dice
+PlayerView --> DiceRoller : roll dice
+ChatPanel --> DMView : back to map
+ChatPanel --> PlayerView : back to map
+DiceRoller --> DMView : back to map
+DiceRoller --> PlayerView : back to map
+GameSession --> Dashboard : end session
+
+AssetLibrary --> MyAssets : [*]
+MyAssets --> PublicAssets : browse public
+MyAssets --> UploadCenter : upload new
+PublicAssets --> MyAssets : back to mine
+UploadCenter --> MyAssets : after upload
+AssetLibrary --> Dashboard : back to dashboard
+
+' Quick access paths
+Dashboard --> GameSession : quick join
+MapEditor --> AssetLibrary : quick asset access
+GameSession --> AssetLibrary : add assets mid-game
+
+@enduml

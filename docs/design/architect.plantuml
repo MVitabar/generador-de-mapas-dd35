@@ -1,0 +1,77 @@
+@startuml DnD Map Generator Architecture
+
+!define RECTANGLE class
+
+package "Frontend (React + TypeScript)" {
+    [Map Canvas] as MapCanvas
+    [Token Manager] as TokenManager
+    [Chat System] as ChatSystem
+    [Dice Roller] as DiceRoller
+    [Asset Library] as AssetLibrary
+    [User Interface] as UI
+    [Real-time Client] as RTClient
+}
+
+package "Backend (FastAPI + Python)" {
+    [WebSocket Handler] as WSHandler
+    [Map Service] as MapService
+    [Session Manager] as SessionManager
+    [Asset Manager] as AssetManager
+    [User Auth] as UserAuth
+    [Campaign Manager] as CampaignManager
+}
+
+package "Database Layer" {
+    database "PostgreSQL" as DB {
+        [Users] as UsersDB
+        [Campaigns] as CampaignsDB
+        [Maps] as MapsDB
+        [Assets] as AssetsDB
+        [Sessions] as SessionsDB
+    }
+}
+
+package "File Storage" {
+    cloud "AWS S3 / MinIO" as FileStorage {
+        [Map Images] as MapImages
+        [Token Assets] as TokenAssets
+        [Audio Files] as AudioFiles
+    }
+}
+
+package "Real-time Infrastructure" {
+    [Redis] as Redis
+    [WebSocket Gateway] as WSGateway
+}
+
+package "External Services" {
+    [D&D 5e API] as DndAPI
+    [Image Generation AI] as ImageAI
+    [Authentication Provider] as AuthProvider
+}
+
+' Frontend connections
+MapCanvas --> RTClient : real-time updates
+TokenManager --> RTClient : token movements
+ChatSystem --> RTClient : messages
+DiceRoller --> RTClient : dice results
+UI --> MapService : HTTP API calls
+AssetLibrary --> AssetManager : asset requests
+
+' Backend connections
+RTClient --> WSHandler : WebSocket
+WSHandler --> SessionManager : session management
+WSHandler --> Redis : pub/sub
+MapService --> MapsDB : CRUD operations
+SessionManager --> SessionsDB : session data
+AssetManager --> AssetsDB : asset metadata
+AssetManager --> FileStorage : file operations
+UserAuth --> UsersDB : user data
+UserAuth --> AuthProvider : OAuth/JWT
+CampaignManager --> CampaignsDB : campaign data
+
+' External integrations
+MapService --> DndAPI : spell/monster data
+AssetManager --> ImageAI : AI-generated assets
+
+@enduml

@@ -1,0 +1,291 @@
+@startuml DnD Map Generator Class Diagram
+
+' Core Map System
+class Map {
+    +id: string
+    +name: string
+    +width: number
+    +height: number
+    +gridSize: number
+    +backgroundImage: string
+    +layers: Layer[]
+    +createdAt: Date
+    +updatedAt: Date
+    +campaignId: string
+    +visibility: MapVisibility
+    
+    +addLayer(layer: Layer): void
+    +removeLayer(layerId: string): void
+    +updateGrid(gridSize: number): void
+    +exportMap(): MapExportData
+    +importMap(data: MapExportData): void
+}
+
+enum MapVisibility {
+    PRIVATE
+    CAMPAIGN_ONLY
+    PUBLIC
+}
+
+class Layer {
+    +id: string
+    +name: string
+    +type: LayerType
+    +visible: boolean
+    +locked: boolean
+    +opacity: number
+    +zIndex: number
+    +tokens: Token[]
+    
+    +addToken(token: Token): void
+    +removeToken(tokenId: string): void
+    +toggleVisibility(): void
+    +setOpacity(opacity: number): void
+}
+
+enum LayerType {
+    BACKGROUND
+    TERRAIN
+    OBJECTS
+    TOKENS
+    FOG_OF_WAR
+    GRID
+    ANNOTATIONS
+}
+
+' Token System
+class Token {
+    +id: string
+    +name: string
+    +x: number
+    +y: number
+    +width: number
+    +height: number
+    +rotation: number
+    +imageUrl: string
+    +type: TokenType
+    +properties: TokenProperties
+    +ownerId: string
+    +visible: boolean
+    
+    +move(x: number, y: number): void
+    +rotate(angle: number): void
+    +resize(width: number, height: number): void
+    +updateProperties(props: TokenProperties): void
+}
+
+enum TokenType {
+    CHARACTER
+    NPC
+    MONSTER
+    OBJECT
+    MARKER
+    AREA_EFFECT
+}
+
+class TokenProperties {
+    +hitPoints: number
+    +armorClass: number
+    +speed: number
+    +size: CreatureSize
+    +conditions: Condition[]
+    +notes: string
+    +initiative: number
+    
+    +addCondition(condition: Condition): void
+    +removeCondition(conditionId: string): void
+}
+
+enum CreatureSize {
+    TINY
+    SMALL
+    MEDIUM
+    LARGE
+    HUGE
+    GARGANTUAN
+}
+
+' Campaign Management
+class Campaign {
+    +id: string
+    +name: string
+    +description: string
+    +dungeonMasterId: string
+    +players: Player[]
+    +maps: Map[]
+    +currentMapId: string
+    +settings: CampaignSettings
+    +createdAt: Date
+    
+    +addPlayer(player: Player): void
+    +removePlayer(playerId: string): void
+    +setCurrentMap(mapId: string): void
+    +updateSettings(settings: CampaignSettings): void
+}
+
+class Player {
+    +id: string
+    +userId: string
+    +characterName: string
+    +role: PlayerRole
+    +permissions: Permission[]
+    +isOnline: boolean
+    +lastSeen: Date
+    
+    +updateRole(role: PlayerRole): void
+    +grantPermission(permission: Permission): void
+    +revokePermission(permission: Permission): void
+}
+
+enum PlayerRole {
+    DUNGEON_MASTER
+    PLAYER
+    OBSERVER
+}
+
+enum Permission {
+    MOVE_TOKENS
+    ADD_TOKENS
+    EDIT_MAP
+    ROLL_DICE
+    SEND_MESSAGES
+    VIEW_HIDDEN_AREAS
+}
+
+' Real-time Session
+class GameSession {
+    +id: string
+    +campaignId: string
+    +currentMapId: string
+    +participants: SessionParticipant[]
+    +isActive: boolean
+    +startedAt: Date
+    +lastActivity: Date
+    
+    +addParticipant(participant: SessionParticipant): void
+    +removeParticipant(userId: string): void
+    +broadcastEvent(event: GameEvent): void
+    +endSession(): void
+}
+
+class SessionParticipant {
+    +userId: string
+    +role: PlayerRole
+    +isConnected: boolean
+    +cursor: CursorPosition
+    +selectedTokens: string[]
+    
+    +updateCursor(position: CursorPosition): void
+    +selectToken(tokenId: string): void
+    +deselectAllTokens(): void
+}
+
+class GameEvent {
+    +id: string
+    +type: EventType
+    +payload: any
+    +userId: string
+    +timestamp: Date
+    
+    +serialize(): string
+    +deserialize(data: string): GameEvent
+}
+
+enum EventType {
+    TOKEN_MOVED
+    TOKEN_ADDED
+    TOKEN_REMOVED
+    MAP_CHANGED
+    DICE_ROLLED
+    MESSAGE_SENT
+    FOG_UPDATED
+    LAYER_CHANGED
+}
+
+' Dice System
+class DiceRoll {
+    +id: string
+    +expression: string
+    +results: DiceResult[]
+    +total: number
+    +userId: string
+    +timestamp: Date
+    +isPrivate: boolean
+    
+    +roll(): void
+    +reroll(): void
+    +addModifier(modifier: number): void
+}
+
+class DiceResult {
+    +die: string
+    +rolls: number[]
+    +modifier: number
+    +total: number
+    
+    +calculateTotal(): number
+}
+
+' Asset Management
+class Asset {
+    +id: string
+    +name: string
+    +type: AssetType
+    +url: string
+    +thumbnailUrl: string
+    +tags: string[]
+    +ownerId: string
+    +isPublic: boolean
+    +uploadedAt: Date
+    +fileSize: number
+    
+    +updateTags(tags: string[]): void
+    +generateThumbnail(): void
+}
+
+enum AssetType {
+    MAP_BACKGROUND
+    TOKEN_IMAGE
+    TILE_SET
+    AUDIO
+    DOCUMENT
+}
+
+' Services and Interfaces
+interface IMapService {
+    +createMap(data: CreateMapRequest): Promise<Map>
+    +updateMap(id: string, data: UpdateMapRequest): Promise<Map>
+    +deleteMap(id: string): Promise<void>
+    +getMap(id: string): Promise<Map>
+    +getMapsForCampaign(campaignId: string): Promise<Map[]>
+}
+
+interface ITokenService {
+    +addToken(mapId: string, token: Token): Promise<Token>
+    +moveToken(tokenId: string, x: number, y: number): Promise<void>
+    +updateToken(tokenId: string, updates: Partial<Token>): Promise<Token>
+    +deleteToken(tokenId: string): Promise<void>
+}
+
+interface ISessionService {
+    +createSession(campaignId: string): Promise<GameSession>
+    +joinSession(sessionId: string, userId: string): Promise<void>
+    +leaveSession(sessionId: string, userId: string): Promise<void>
+    +broadcastEvent(sessionId: string, event: GameEvent): Promise<void>
+}
+
+' Relationships
+Map ||--o{ Layer : contains
+Layer ||--o{ Token : contains
+Campaign ||--o{ Map : has
+Campaign ||--o{ Player : includes
+GameSession ||--o{ SessionParticipant : has
+Token ||--|| TokenProperties : has
+Player ||--o{ Permission : has
+Asset ||--|| AssetType : categorized_by
+
+IMapService ..> Map : manages
+ITokenService ..> Token : manages
+ISessionService ..> GameSession : manages
+
+@enduml

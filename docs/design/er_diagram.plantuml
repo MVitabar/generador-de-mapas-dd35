@@ -1,0 +1,193 @@
+@startuml DnD Map Generator ER Diagram
+
+!define TABLE entity
+!define PK <<PK>>
+!define FK <<FK>>
+!define UK <<UK>>
+
+entity "users" as users {
+  * id : uuid PK
+  --
+  * email : varchar UK
+  * username : varchar UK
+  * password_hash : varchar
+  * display_name : varchar
+  * avatar_url : varchar
+  * subscription_tier : varchar
+  * created_at : timestamp
+  * updated_at : timestamp
+  * last_login : timestamp
+  * is_active : boolean
+}
+
+entity "campaigns" as campaigns {
+  * id : uuid PK
+  --
+  * name : varchar
+  * description : text
+  * dungeon_master_id : uuid FK
+  * invite_code : varchar UK
+  * settings : jsonb
+  * is_active : boolean
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity "campaign_players" as campaign_players {
+  * campaign_id : uuid FK
+  * user_id : uuid FK
+  --
+  * character_name : varchar
+  * role : varchar
+  * permissions : jsonb
+  * joined_at : timestamp
+  * is_active : boolean
+}
+
+entity "maps" as maps {
+  * id : uuid PK
+  --
+  * campaign_id : uuid FK
+  * name : varchar
+  * description : text
+  * width : integer
+  * height : integer
+  * grid_size : integer
+  * background_image_url : varchar
+  * fog_of_war_data : jsonb
+  * visibility : varchar
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity "layers" as layers {
+  * id : uuid PK
+  --
+  * map_id : uuid FK
+  * name : varchar
+  * type : varchar
+  * z_index : integer
+  * visible : boolean
+  * locked : boolean
+  * opacity : decimal
+  * created_at : timestamp
+}
+
+entity "tokens" as tokens {
+  * id : uuid PK
+  --
+  * layer_id : uuid FK
+  * name : varchar
+  * x : decimal
+  * y : decimal
+  * width : decimal
+  * height : decimal
+  * rotation : decimal
+  * image_url : varchar
+  * type : varchar
+  * properties : jsonb
+  * owner_id : uuid FK
+  * visible : boolean
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity "game_sessions" as game_sessions {
+  * id : uuid PK
+  --
+  * campaign_id : uuid FK
+  * current_map_id : uuid FK
+  * is_active : boolean
+  * started_at : timestamp
+  * ended_at : timestamp
+  * last_activity : timestamp
+}
+
+entity "session_participants" as session_participants {
+  * session_id : uuid FK
+  * user_id : uuid FK
+  --
+  * role : varchar
+  * joined_at : timestamp
+  * left_at : timestamp
+  * is_connected : boolean
+  * cursor_x : decimal
+  * cursor_y : decimal
+}
+
+entity "assets" as assets {
+  * id : uuid PK
+  --
+  * owner_id : uuid FK
+  * name : varchar
+  * type : varchar
+  * file_url : varchar
+  * thumbnail_url : varchar
+  * file_size : bigint
+  * mime_type : varchar
+  * tags : jsonb
+  * is_public : boolean
+  * created_at : timestamp
+}
+
+entity "dice_rolls" as dice_rolls {
+  * id : uuid PK
+  --
+  * session_id : uuid FK
+  * user_id : uuid FK
+  * expression : varchar
+  * results : jsonb
+  * total : integer
+  * is_private : boolean
+  * rolled_at : timestamp
+}
+
+entity "chat_messages" as chat_messages {
+  * id : uuid PK
+  --
+  * session_id : uuid FK
+  * user_id : uuid FK
+  * message_type : varchar
+  * content : text
+  * target_user_id : uuid FK
+  * dice_roll_id : uuid FK
+  * sent_at : timestamp
+}
+
+entity "map_snapshots" as map_snapshots {
+  * id : uuid PK
+  --
+  * map_id : uuid FK
+  * session_id : uuid FK
+  * snapshot_data : jsonb
+  * created_at : timestamp
+  * description : varchar
+}
+
+' Relationships
+users ||--o{ campaigns : "campaigns.dungeon_master_id -> users.id"
+users ||--o{ campaign_players : "campaign_players.user_id -> users.id"
+campaigns ||--o{ campaign_players : "campaign_players.campaign_id -> campaigns.id"
+campaigns ||--o{ maps : "maps.campaign_id -> campaigns.id"
+campaigns ||--o{ game_sessions : "game_sessions.campaign_id -> campaigns.id"
+
+maps ||--o{ layers : "layers.map_id -> maps.id"
+maps ||--o{ map_snapshots : "map_snapshots.map_id -> maps.id"
+maps ||--o{ game_sessions : "game_sessions.current_map_id -> maps.id"
+
+layers ||--o{ tokens : "tokens.layer_id -> layers.id"
+users ||--o{ tokens : "tokens.owner_id -> users.id"
+users ||--o{ assets : "assets.owner_id -> users.id"
+
+game_sessions ||--o{ session_participants : "session_participants.session_id -> game_sessions.id"
+game_sessions ||--o{ dice_rolls : "dice_rolls.session_id -> game_sessions.id"
+game_sessions ||--o{ chat_messages : "chat_messages.session_id -> game_sessions.id"
+game_sessions ||--o{ map_snapshots : "map_snapshots.session_id -> game_sessions.id"
+
+users ||--o{ session_participants : "session_participants.user_id -> users.id"
+users ||--o{ dice_rolls : "dice_rolls.user_id -> users.id"
+users ||--o{ chat_messages : "chat_messages.user_id -> users.id"
+chat_messages ||--o| chat_messages : "chat_messages.target_user_id -> chat_messages.user_id"
+dice_rolls ||--o{ chat_messages : "chat_messages.dice_roll_id -> dice_rolls.id"
+
+@enduml
